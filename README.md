@@ -117,6 +117,7 @@ Refer to the [documentation](https://software.es.net/acme-proxy/configuration) f
     "config": {
       "ca_url": "",
       "account_email": "",
+      "timeout": 300,
       "eab_kid": "",
       "eab_hmac_key": "",
       "dns01_txt":{
@@ -143,23 +144,24 @@ Most commercial certificate authorities (such as Sectigo) support certificate is
 To get certificates signed from LetsEncrypt use the following config options
 
 ```json
-  "ca_url": "https://acme-v02.api.letsencrypt.org/directory"
+  "ca_url": "https://acme-v02.api.letsencrypt.org/directory",
   "account_email": "certadmin@example.com",
+  "timeout": 600,
   "dns01_txt": {
     "provider": "lego-dns-provider-code",
-    "dns_servers": ["8.8.8,8", "1.1.1.1", "2606:4700:4700::1111"],
+    "dns_servers": ["8.8.8.8", "1.1.1.1", "2606:4700:4700::1111"],
     "env_vars": {
-      "LEGO_PROVIDER_API_KEY": "xxxxxxx",
+      "LEGO_PROVIDER_API_KEY": "xxxxxxx"
     }
   }
 ```
 
 | Field                   | Description                                                                  |
 |-------------------------|------------------------------------------------------------------------------|
+| `authority.config.timeout` | Optional total upstream issuance timeout as an integer in seconds. Omit it or set it to `0` to use the `300`-second default. The DNS-01 example uses `600` to allow more time for TXT record propagation. |
 | `dns01_txt.provider`    | [Lego Provider](https://go-acme.github.io/lego/dns/index.html) CLI Flag name |
 | `dns01_txt.dns_servers` | Use your authoritative DNS server's addresses to avoid caching/TTL problems  |
 | `dns01_txt.env_vars`    | Environment variables specific to your Lego DNS Provider for authentication  |
-| `timeout`               | total time for upstream CA to finalize order & return signed cert (default `300`) |
 
 
 ### Starting acme-proxy
