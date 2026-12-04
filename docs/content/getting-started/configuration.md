@@ -8,7 +8,7 @@ BookToC = true
 
 Since acme-proxy uses step-ca as the ACME server much of the required configuration options are set by step-ca itself. `acme-proxy` supports two modes - **eab** and **dns01_txt**. To get a certificate signed from an upstream CA, you must configure atleast _one of_ `eab` or `dns01_txt` modes. Depending on the upstream CA, you may need to configure both. 
 
-```json {hl_lines=["13-22"]}
+```json {hl_lines=["13-23"]}
 {
   "address": ":443",
   "dnsNames": ["acmeproxy.example.com"],
@@ -24,6 +24,7 @@ Since acme-proxy uses step-ca as the ACME server much of the required configurat
     "config": {
       "ca_url": "",
       "account_email": "",
+      "timeout": 300,
       "eab_kid": "",
       "eab_hmac_key": "",
       "dns01_txt": {
@@ -73,7 +74,7 @@ Fields under `authority.config` are specific to acme-proxy.
 | `authority.config.ca_url` | Yes | ACME directory URL of your upstream certificate authority. |
 | `authority.config.account_email` | Yes | Email registered with the upstream CA. |
 | `authority.config.certlifetime` | No | Request certificate with a max lifetime period if supported by upstream CA |
-| `authority.config.timeout` | No | Total upstream issuance budget in seconds (default `300`). Directory discovery, account registration, DNS validation when used, finalization, and certificate retrieval share this budget. For DNS-01 TXT challenges, consider a higher timeout to give Lego time to create TXT records, wait for propagation, and clean them up. Timing varies by DNS provider. |
+| `authority.config.timeout` | No | Total upstream issuance timeout as an integer in seconds. Omit it or set it to `0` to use the `300`-second default. Directory discovery, account registration, DNS validation when used, finalization, and certificate retrieval share this timeout. For DNS-01 TXT challenges, you can increase it to give Lego time to create TXT records, wait for propagation, and clean them up. Timing varies by DNS provider. |
 | `authority.config.eab_kid` | Yes | External Account Binding Key ID, obtained from your CA's account portal. |
 | `authority.config.eab_hmac_key` | Yes | External Account Binding HMAC key, obtained from your CA's account portal. |
 | `authority.config.dns01_txt.provider` | Yes | [Lego Provider](https://go-acme.github.io/lego/dns/index.html) CLI Flag  |

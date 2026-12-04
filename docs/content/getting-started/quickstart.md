@@ -97,13 +97,14 @@ LetsEncrypt does not support EAB. To get certificates signed from LetsEncrypt yo
 
 | Field                   | Description                                                                  |
 |-------------------------|------------------------------------------------------------------------------|
+| `authority.config.timeout` | Optional total upstream issuance timeout in seconds. This example uses `600` to allow more time for TXT record propagation. Omit the field or set it to `0` to use the `300`-second default. |
 | `dns01_txt.provider`    | [Lego Provider](https://go-acme.github.io/lego/dns/index.html) CLI Flag name |
 | `dns01_txt.dns_servers` | Use your authoritative DNS server's addresses to avoid caching/TTL problems  |
 | `dns01_txt.env_vars`    | Environment variables specific to your Lego DNS Provider for authentication  |
 
 
-```json {hl_lines=["9-15"]}
-{ 
+```json {hl_lines=["9-16"]}
+{
   "address": ":443",
   "dnsNames": ["acme-proxy.example.com"],
   "authority": {
@@ -111,14 +112,16 @@ LetsEncrypt does not support EAB. To get certificates signed from LetsEncrypt yo
     "config": {
       "ca_url": "https://acme-v02.api.letsencrypt.org/directory",
       "account_email": "certadmin@example.com",
+      "timeout": 600,
       "dns01_txt": {
         "provider": "lego-dns-provider-code",
-        "dns_servers": ["8.8.8,8", "1.1.1.1", "2606:4700:4700::1111"],
-        "env_vars": { 
-          "LEGO_PROVIDER_API_KEY": "xxxxxxx", 
+        "dns_servers": ["8.8.8.8", "1.1.1.1", "2606:4700:4700::1111"],
+        "env_vars": {
+          "LEGO_PROVIDER_API_KEY": "xxxxxxx"
         }
       }
-    },
+    }
+  },
   "commonName": "acme-proxy.example.com"
 }
 ```
