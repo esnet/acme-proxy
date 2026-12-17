@@ -1,28 +1,58 @@
-# Guide to patching upstream related bugs
+# Upgrade the ESnet Step CA fork
 
-acme-proxy uses smallstep/certificates as an upstream dependency but just like any other software `smallstep/certifiates` can have bugs too. We have identified a couple of issues which imapct us and have even submitted merge requests but are waiting action from upstream maintainers.
+This example upgrades `v0.30.2-patch.2` to `v0.31.0-patch.3`.
 
-Until then we will have to maintain some patches/fixes ourselves until they get merged upstream. Our patched version of step-ca is currently maintained in a forked repo [esnet/certificates](https://github.com/esnet/certificates).
+## 1. Start with a clean checkout
 
-- The branch naming scheme for our patches follow a pattern `patch/upstream-version`. For example: patches made against smallstep/certificates `v0.30.2` are in a branch called `patch/v0.30.2`.
+Run the commands from the fork. Check that `git status --short` shows no changes.
 
-- Once the patches have been applied and tested, we tag the commit using a naming scheme `[upstream version]-patch.count`. So if the patches have been applied against upstream `v0.30.2` our go.mod in acme-proxy should contain the following directive
-
-```
-replace github.com/smallstep/certificates => github.com/esnet/certificates v0.30.2-patch.2
-```
-
-Where the trailing patch.2 indicates _total count of patches applied_ so far i.e two. Should we encounter another another bug in upstream v0.30.2 & have to maintain a third patch then we add our fix to github.com/esnet/certificates under branch patch/v0.30.2, test it & create a commit tag with v0.30.2-patch.3.
-
-```
-git tag -a v0.30.2-patch.3 -m "detailed commit message"
-git push --tags v0.30.2-patch.3
+```sh
+git status --short
+git remote -v
 ```
 
-- Update the go.mod in acme-proxy repo to point to the new tag
+If the `upstream` remote is absent, add it once.
 
-```
-replace github.com/smallstep/certificates => github.com/esnet/certificates v0.30.2-patch.3
+```sh
+git remote add upstream https://github.com/smallstep/certificates.git
 ```
 
-As a best practice, use [atomic commits for each patch](https://github.com/smallstep/certificates/compare/master...esnet:certificates:patch/v0.30.2) with detailed commit message.
+## 2. Find the patches and create the branch
+
+Fetch the Smallstep release tags and the previous ESnet tag. List the ESnet commits in the order to apply them.
+
+```sh
+git fetch --no-tags upstream tag v0.30.2 tag v0.31.0
+git fetch --no-tags origin tag v0.30.2-patch.2
+git log --reverse --oneline v0.30.2..v0.30.2-patch.2
+git switch -c patch/v0.31.0 v0.31.0
+```
+
+## 3. Apply the patches and run the tests
+
+Apply the server timeout patch first. Apply the async ACME finalization patch second. For each clean cherry-pick, `-x` records the source commit.
+
+```sh
+git cherry-pick -x 8c05c7f0 ec6762c8
+```
+
+If Git reports a conflict, resolve it. Stage the files you changed. Run `git cherry-pick --continue`.
+
+Smallstep `v0.31.0` includes the go-jose v4 migration. Skip the backport from `v0.30.2-patch.3`.
+
+Two Wire tests failed after the cherry-picks. We added a separate commit to keep Wire finalization synchronous. To reproduce the fix from the release history, run `git cherry-pick -x 8c277e64`.
+
+```sh
+go test -count=1 -short ./...
+```
+
+## 4. Publish the branch and tag
+
+Create the tag after the tests pass. Push the branch and tag together.
+
+```sh
+git tag -a v0.31.0-patch.3 patch/v0.31.0 -m "ESnet acme-proxy patches for Step CA v0.31.0"
+git push --atomic origin refs/heads/patch/v0.31.0 refs/tags/v0.31.0-patch.3
+```
+
+For the next release, list the patches with `git log --reverse --oneline v0.31.0..v0.31.0-patch.3`. Start a new branch at the new upstream tag. Apply the patches that the fork still needs. Use a new ESnet tag.

@@ -2,9 +2,6 @@ package externalcas
 
 import (
 	"context"
-	"crypto/ecdsa"
-	"crypto/elliptic"
-	"crypto/rand"
 	"encoding/pem"
 	"errors"
 	"fmt"
@@ -15,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/go-acme/lego/v5/certcrypto"
 	"github.com/go-acme/lego/v5/certificate"
 	"github.com/go-acme/lego/v5/challenge"
 	"github.com/go-acme/lego/v5/challenge/dns01"
@@ -103,9 +101,9 @@ func (c *ExternalCAS) Type() apiv1.Type {
 // This ensures no stale nonces or other protocol state from previous requests.
 func (c *ExternalCAS) createLegoClient(ctx context.Context) (ACMEClient, error) {
 	cfg := c.cfg
-	privateKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	privateKey, err := certcrypto.GeneratePrivateKey(cfg.AccountKeyType)
 	if err != nil {
-		return nil, fmt.Errorf("failed to generate ECDSA key: %w", err)
+		return nil, fmt.Errorf("failed to generate upstream ACME account key of type %s: %w", cfg.AccountKeyType, err)
 	}
 
 	user := &User{
@@ -148,7 +146,7 @@ func (c *ExternalCAS) createLegoClient(ctx context.Context) (ACMEClient, error) 
 			acmeRoundtripDuration.WithLabelValues("register").Observe(time.Since(regStart).Seconds())
 		}
 		if err != nil {
-			return nil, fmt.Errorf("lego acme client registration failed with CA: %w", err)
+			return nil, fmt.Errorf("upstream ACME account registration failed with key type %s: %w", cfg.AccountKeyType, err)
 		}
 		user.Registration = reg
 	} else {
@@ -160,7 +158,7 @@ func (c *ExternalCAS) createLegoClient(ctx context.Context) (ACMEClient, error) 
 			acmeRoundtripDuration.WithLabelValues("register").Observe(time.Since(regStart).Seconds())
 		}
 		if err != nil {
-			return nil, fmt.Errorf("lego acme client registration failed with CA: %w", err)
+			return nil, fmt.Errorf("upstream ACME account registration failed with key type %s: %w", cfg.AccountKeyType, err)
 		}
 		user.Registration = reg
 	}

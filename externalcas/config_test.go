@@ -199,6 +199,39 @@ func TestAcmeProxyConfig_Timeout(t *testing.T) {
 	}
 }
 
+func TestParseConfig_AccountKeyType(t *testing.T) {
+	tests := []struct {
+		name    string
+		field   string
+		want    string
+		wantErr string
+	}{
+		{name: "omitted", want: "EC384"},
+		{name: "empty", field: `,"account_key_type":""`, want: "EC384"},
+		{name: "explicit curve", field: `,"account_key_type":"EC256"`, want: "EC256"},
+		{name: "case insensitive", field: `,"account_key_type":"rsa3072"`, want: "RSA3072"},
+		{name: "unsupported", field: `,"account_key_type":"RSA1024"`, wantErr: `authority.config.account_key_type "RSA1024" is unsupported by this build`},
+		{name: "wrong JSON type", field: `,"account_key_type":3072`, wantErr: "account_key_type"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cfg, err := parseConfig([]byte(`{"ca_url":"https://acme.example.com","eab_kid":"test-kid","eab_hmac_key":"test-hmac"` + tt.field + `}`))
+			if tt.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
+					t.Fatalf("parseConfig() error = %v, want error containing %q", err, tt.wantErr)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := cfg.AccountKeyType.String(); got != tt.want {
+				t.Errorf("AccountKeyType = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
 func TestParseConfig(t *testing.T) {
 	tests := []struct {
 		name    string

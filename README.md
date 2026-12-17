@@ -158,6 +158,7 @@ To get certificates signed from LetsEncrypt use the following config options
 
 | Field                   | Description                                                                  |
 |-------------------------|------------------------------------------------------------------------------|
+| `authority.config.account_key_type` | Optional upstream ACME account signing key type. Defaults to `EC384` (ECDSA P-384). Use a Lego key type such as `RSA3072` that is supported by the deployed acme-proxy build and accepted by the upstream CA. |
 | `authority.config.timeout` | Optional total upstream issuance timeout as an integer in seconds. Omit it or set it to `0` to use the `300`-second default. The DNS-01 example uses `600` to allow more time for TXT record propagation. |
 | `dns01_txt.provider`    | [Lego Provider](https://go-acme.github.io/lego/dns/index.html) CLI Flag name |
 | `dns01_txt.dns_servers` | Use your authoritative DNS server's addresses to avoid caching/TTL problems  |

@@ -3,7 +3,6 @@ package externalcas
 import (
 	"context"
 	"crypto"
-	"crypto/ecdsa"
 
 	"github.com/go-acme/lego/v5/acme"
 	"github.com/go-acme/lego/v5/certificate"
@@ -43,7 +42,7 @@ func (a *legoClientAdapter) Revoke(ctx context.Context, pemBytes []byte) error {
 type User struct {
 	Email        string
 	Registration *acme.ExtendedAccount
-	key          *ecdsa.PrivateKey
+	key          crypto.Signer
 }
 
 func (u *User) GetEmail() string {
