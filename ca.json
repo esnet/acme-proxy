@@ -13,6 +13,7 @@
     "config": {
       "ca_url": "",
       "account_email": "",
+      "account_key_type": "EC384",
       "eab_kid": "",
       "eab_hmac_key": "",
       "dns01_txt":{

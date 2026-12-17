@@ -7,6 +7,7 @@ import (
 	"crypto/rand"
 	"crypto/x509"
 	"crypto/x509/pkix"
+	"encoding/base64"
 	"encoding/json"
 	"encoding/pem"
 	"errors"
@@ -407,19 +408,125 @@ func TestCreateCertificate_DirectoryUsesOperationContext(t *testing.T) {
 	http.DefaultTransport = server.Client().Transport
 	t.Cleanup(func() { http.DefaultTransport = transport })
 
-	cas := &ExternalCAS{
-		ctx: ctx,
-		cfg: &acmeProxyConfig{
-			CaURL:          server.URL,
-			TimeoutSeconds: 2,
-		},
+	cas, err := New(ctx, apiv1.Options{Config: mustMarshalConfig(t, &acmeProxyConfig{
+		CaURL:          server.URL,
+		Kid:            "test-kid",
+		HmacKey:        "dGVzdC1rZXk",
+		TimeoutSeconds: 2,
+	})})
+	if err != nil {
+		t.Fatal(err)
 	}
-	_, err := cas.CreateCertificate(&apiv1.CreateCertificateRequest{
+	_, err = cas.CreateCertificate(&apiv1.CreateCertificateRequest{
 		CSR:      &x509.CertificateRequest{},
 		Template: &x509.Certificate{},
 	})
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("CreateCertificate() = %v, want cancellation during directory discovery", err)
+	}
+}
+
+func TestCreateLegoClient_AccountKeyType(t *testing.T) {
+	tests := []struct {
+		name     string
+		keyField string
+		wantAlg  string
+		wantBits int
+	}{
+		{name: "default P-384", wantAlg: "ES384"},
+		{name: "configured RSA-3072", keyField: `,"account_key_type":"RSA3072"`, wantAlg: "RS256", wantBits: 3072},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			registrations := make(chan string, 1)
+			mux := http.NewServeMux()
+			mux.HandleFunc("GET /directory", func(w http.ResponseWriter, r *http.Request) {
+				base := "https://" + r.Host
+				w.Header().Set("Content-Type", "application/json")
+				_ = json.NewEncoder(w).Encode(acme.Directory{
+					NewAccountURL: base + "/new-account",
+					NewNonceURL:   base + "/new-nonce",
+					NewOrderURL:   base + "/new-order",
+				})
+			})
+			mux.HandleFunc("HEAD /new-nonce", func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Replay-Nonce", "dGVzdC1ub25jZQ")
+				w.WriteHeader(http.StatusOK)
+			})
+			mux.HandleFunc("POST /new-account", func(w http.ResponseWriter, r *http.Request) {
+				var jws struct {
+					Protected string `json:"protected"`
+				}
+				if err := json.NewDecoder(r.Body).Decode(&jws); err != nil {
+					http.Error(w, err.Error(), http.StatusBadRequest)
+					return
+				}
+				select {
+				case registrations <- jws.Protected:
+				default:
+					t.Error("received multiple account registrations")
+				}
+				w.Header().Set("Content-Type", "application/json")
+				w.Header().Set("Location", "https://"+r.Host+"/account/1")
+				w.WriteHeader(http.StatusCreated)
+				_, _ = fmt.Fprint(w, `{"status":"valid"}`)
+			})
+			server := httptest.NewTLSServer(mux)
+			t.Cleanup(server.Close)
+
+			transport := http.DefaultTransport
+			http.DefaultTransport = server.Client().Transport
+			t.Cleanup(func() { http.DefaultTransport = transport })
+
+			hmacKey := base64.RawURLEncoding.EncodeToString(make([]byte, 32))
+			config := fmt.Sprintf(`{"ca_url":%q,"eab_kid":"test-kid","eab_hmac_key":%q%s}`, server.URL+"/directory", hmacKey, tt.keyField)
+			cas, err := New(t.Context(), apiv1.Options{Config: json.RawMessage(config)})
+			if err != nil {
+				t.Fatal(err)
+			}
+			ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+			defer cancel()
+			if _, err := cas.createLegoClient(ctx); err != nil {
+				t.Fatal(err)
+			}
+
+			var protected string
+			select {
+			case protected = <-registrations:
+			default:
+				t.Fatal("upstream did not receive an account registration")
+			}
+			headerJSON, err := base64.RawURLEncoding.DecodeString(protected)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var header struct {
+				Algorithm string `json:"alg"`
+				JWK       struct {
+					Curve   string `json:"crv"`
+					Modulus string `json:"n"`
+				} `json:"jwk"`
+			}
+			if err := json.Unmarshal(headerJSON, &header); err != nil {
+				t.Fatal(err)
+			}
+			if header.Algorithm != tt.wantAlg {
+				t.Errorf("registration JWS algorithm = %q, want %q", header.Algorithm, tt.wantAlg)
+			}
+			if tt.wantBits == 0 {
+				if header.JWK.Curve != "P-384" {
+					t.Errorf("registration JWK curve = %q, want P-384", header.JWK.Curve)
+				}
+				return
+			}
+			modulus, err := base64.RawURLEncoding.DecodeString(header.JWK.Modulus)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := new(big.Int).SetBytes(modulus).BitLen(); got != tt.wantBits {
+				t.Errorf("registration JWK modulus has %d bits, want %d", got, tt.wantBits)
+			}
+		})
 	}
 }
 
@@ -659,7 +766,7 @@ func (t *testExternalCAS) CreateCertificate(req *apiv1.CreateCertificateRequest)
 func createTestCertPEM(t *testing.T, serial int64) []byte {
 	t.Helper()
 
-	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	key, err := ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
 	if err != nil {
 		t.Fatalf("error generating ecdsa key for test cert: %v", err)
 	}
@@ -700,7 +807,7 @@ func mustMarshalConfig(t *testing.T, cfg *acmeProxyConfig) []byte {
 }
 
 func TestUser_InterfaceMethods(t *testing.T) {
-	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	key, err := ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
 	if err != nil {
 		t.Fatalf("failed to generate key: %v", err)
 	}

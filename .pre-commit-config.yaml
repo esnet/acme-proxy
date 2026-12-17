@@ -18,10 +18,14 @@ repos:
     pass_filenames: false
     types: [go]
 
--   repo: https://github.com/gitleaks/gitleaks
-    rev: v8.30.1
-    hooks:
-    - id: gitleaks
+- repo: local
+  hooks:
+  - id: betterleaks
+    name: Detect hardcoded secrets
+    description: Detect hardcoded secrets using Betterleaks
+    entry: bash -o pipefail -c 'git diff --cached --no-ext-diff --no-textconv --no-color --src-prefix=a/ --dst-prefix=b/ | betterleaks stdin --git-diff --redact "$@"' --
+    language: golang
+    pass_filenames: false
 
 - repo: local
   hooks:

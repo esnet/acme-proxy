@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"math"
 	"time"
+
+	"github.com/go-acme/lego/v5/certcrypto"
 )
 
 // Configuration bits for a DNS provider as per Lego docs
@@ -26,9 +28,12 @@ type acmeProxyConfig struct {
 	// ACME directory url of External CA (required)
 	CaURL string `json:"ca_url"`
 
-	// External Account Binding
 	Email string `json:"account_email,omitempty"`
 
+	// AccountKeyType selects the upstream ACME account signing key (default EC384).
+	AccountKeyType certcrypto.KeyType `json:"account_key_type,omitempty"`
+
+	// External Account Binding
 	Kid     string `json:"eab_kid"`
 	HmacKey string `json:"eab_hmac_key"`
 
@@ -86,6 +91,14 @@ func (c *acmeProxyConfig) Validate() error {
 	if (c.Metrics.Port > 0 && c.Metrics.DataSource == "") || (c.Metrics.Port == 0 && c.Metrics.DataSource != "") {
 		return errors.New("invalid metrics port or dataSource.\nRefer docs https://software.es.net/acme-proxy/configuration")
 	}
+	if c.AccountKeyType == "" {
+		c.AccountKeyType = certcrypto.EC384
+	}
+	keyType, err := certcrypto.ToKeyType(c.AccountKeyType.String())
+	if err != nil {
+		return fmt.Errorf("authority.config.account_key_type %q is unsupported by this build (supported values: %v)", c.AccountKeyType, certcrypto.AllKeyTypes())
+	}
+	c.AccountKeyType = keyType
 	return nil
 }
 

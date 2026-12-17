@@ -24,6 +24,7 @@ Since acme-proxy uses step-ca as the ACME server much of the required configurat
     "config": {
       "ca_url": "",
       "account_email": "",
+      "account_key_type": "EC384",
       "timeout": 300,
       "eab_kid": "",
       "eab_hmac_key": "",
@@ -73,6 +74,7 @@ Fields under `authority.config` are specific to acme-proxy.
 | `db.dataSource` | Yes | Path to the bbolt KV store directory. Must be writable by the service user. |
 | `authority.config.ca_url` | Yes | ACME directory URL of your upstream certificate authority. |
 | `authority.config.account_email` | Yes | Email registered with the upstream CA. |
+| `authority.config.account_key_type` | No | Key type used to sign upstream ACME account requests. Omit it or use an empty string for `EC384` (ECDSA P-384). Use a Lego key type such as `RSA3072` that is supported by the deployed acme-proxy build and accepted by the upstream CA for account signing. |
 | `authority.config.certlifetime` | No | Request certificate with a max lifetime period if supported by upstream CA |
 | `authority.config.timeout` | No | Total upstream issuance timeout as an integer in seconds. Omit it or set it to `0` to use the `300`-second default. Directory discovery, account registration, DNS validation when used, finalization, and certificate retrieval share this timeout. For DNS-01 TXT challenges, you can increase it to give Lego time to create TXT records, wait for propagation, and clean them up. Timing varies by DNS provider. |
 | `authority.config.eab_kid` | Yes | External Account Binding Key ID, obtained from your CA's account portal. |
@@ -83,6 +85,8 @@ Fields under `authority.config` are specific to acme-proxy.
 | `authority.config.metrics.port` | No | Metrics port. Default: `9234`. |
 | `authority.config.metrics.datasource` | No | Prometheus metrics datastore. Default: `/opt/acme-proxy/db/metrics`. |
 | `commonName` | Yes | Common name for the proxy's own TLS certificate. Should match `dnsNames[0]`. |
+
+The caller's CSR supplies the public key for the issued certificate. The account key type applies to upstream ACME requests for issuance and revocation.
 
 ### Upstream CA URLs
 
