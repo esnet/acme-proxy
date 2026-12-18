@@ -46,3 +46,12 @@ repos:
     language: system
     types: [go]
     pass_filenames: false
+
+- repo: local
+  hooks:
+  - id: semgrep
+    name: Semgrep Code
+    entry: semgrep ci --code --dry-run --baseline-commit HEAD --exclude /docs/
+    language: unsupported
+    pass_filenames: false
+    stages: [pre-commit]
