@@ -54,7 +54,7 @@ echo "Creating ca.json configuration file..."
 cat > "$CONFIG_FILE" << EOF
 {
   "address": ":443",
-  "dnsNames": ["acmeproxy.example.com"],
+  "dnsNames": ["acme-proxy.example.com"],
   "logger": {
     "format": "json"
   },
@@ -67,6 +67,7 @@ cat > "$CONFIG_FILE" << EOF
     "config": {
       "ca_url": "",
       "account_email": "",
+      "account_key_type": "EC384",
       "eab_kid": "",
       "eab_hmac_key": "",
       "dns01": {
@@ -101,11 +102,11 @@ cat > "$CONFIG_FILE" << EOF
     "backdate": "1m0s"
   },
   "tls": {
-    "minVersion": 1.1,
+    "minVersion": 1.2,
     "maxVersion": 1.3,
     "renegotiation": false
   },
-  "commonName": "acmeproxy.example.com"
+  "commonName": "acme-proxy.example.com"
 }
 EOF
 
