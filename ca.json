@@ -1,6 +1,8 @@
 {
   "address": ":443",
-  "dnsNames": ["acmeproxy.example.com"],
+  "dnsNames": [
+    "acme-proxy.example.com"
+  ],
   "logger": {
     "format": "json"
   },
@@ -16,13 +18,13 @@
       "account_key_type": "EC384",
       "eab_kid": "",
       "eab_hmac_key": "",
-      "dns01_txt":{
-        "provider":"",
-        "dns_servers":[],
-        "env_vars":{
-        }
+      "dns01_txt": {
+        "provider": "",
+        "dns_servers": [],
+        "env_vars": {}
       },
       "metrics": {
+        "enabled": true,
         "port": 9234,
         "dataSource": "/opt/acme-proxy/db/metrics"
       }
@@ -47,9 +49,9 @@
     "backdate": "1m0s"
   },
   "tls": {
-    "minVersion": 1.1,
+    "minVersion": 1.2,
     "maxVersion": 1.3,
     "renegotiation": false
   },
-  "commonName": "acmeproxy.example.com"
+  "commonName": "acme-proxy.example.com"
 }
